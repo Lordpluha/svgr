@@ -19,6 +19,22 @@ npm install -D @lordpluha/svgr
 
 In a Vite project prefer [`@lordpluha/vite-svgr`](https://github.com/Lordpluha/svgr/tree/master/packages/vite-svgr): it runs the same conversion inside the build.
 
+### `npm audit` warnings
+
+SVGO 4.1 depends on versions of `css-select`, `css-what` and `domutils` with [known vulnerabilities](https://github.com/svg/svgo/pull/2357): crafted SVG files can hang or crash the conversion. Until SVGO releases the update, convert only SVG files you trust, or override the versions. The tests of this package run with these:
+
+```json
+{
+  "overrides": {
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.0"
+  }
+}
+```
+
+This is for npm and Bun. pnpm reads `overrides` from `pnpm-workspace.yaml`, Yarn calls the field `resolutions`.
+
 ## Usage
 
 ### CLI

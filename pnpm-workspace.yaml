@@ -1,2 +1,7 @@
 packages:
   - packages/*
+# SVGO 4.1 asks for versions with known vulnerabilities: https://github.com/svg/svgo/pull/2357
+overrides:
+  css-select: ^7.0.0
+  css-what: ^8.1.0
+  domutils: ^4.1.0
