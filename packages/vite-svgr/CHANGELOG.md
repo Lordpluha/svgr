@@ -1,5 +1,12 @@
 # @lordpluha/vite-svgr
 
+## 0.2.0
+
+### Patch Changes
+
+- Updated dependencies [ea8074f]
+  - @lordpluha/svgr@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
