@@ -1,0 +1,125 @@
+name: '[release] Cut Release PR'
+
+# Turns the pending changesets on develop into a version bump and opens a pull request into master.
+# Merging that pull request starts release_publish.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Compute the version, run every check and print the notes, but create nothing.
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-cut
+  cancel-in-progress: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      TARGET: master
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: develop
+          fetch-depth: 0
+
+      - name: Refuse to cut while a release PR is open
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh pr list --base "$TARGET" --state open --json headRefName,url \
+            --jq '.[] | select(.headRefName | startswith("release/")) | .url')
+          if [ -n "$open" ]; then
+            echo "::error::A release pull request is already open: $open"
+            exit 1
+          fi
+
+      - name: Require the previous release on develop
+        run: |
+          if ! git merge-base --is-ancestor "origin/$TARGET" HEAD; then
+            echo "::error::develop does not contain $TARGET. Merge the back-merge pull request first."
+            exit 1
+          fi
+
+      - uses: ./.github/actions/setup
+
+      - name: Version the packages
+        id: version
+        run: |
+          pending() { find .changeset -maxdepth 1 -name '*.md' ! -name README.md; }
+          if [ -z "$(pending)" ]; then
+            echo '::error::There are no changesets, so there is nothing to release.'
+            exit 1
+          fi
+          pnpm changeset:version
+          if [ -n "$(pending)" ]; then
+            echo '::error::Some changesets were not consumed.'
+            exit 1
+          fi
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          node scripts/release-notes.mjs "$version" > "$RUNNER_TEMP/notes.md"
+          { echo "## Release v$version"; cat "$RUNNER_TEMP/notes.md"; } >> "$GITHUB_STEP_SUMMARY"
+
+      # Before anything is pushed: a release that fails here leaves no branch behind.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm test:install
+
+      - name: Commit the version bump and open the pull request
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          branch="release/v$VERSION"
+          additions="$RUNNER_TEMP/additions" deletions="$RUNNER_TEMP/deletions"
+          : > "$additions"; : > "$deletions"
+          while IFS= read -r -d '' entry; do
+            path=${entry:3}
+            case "$path" in
+              package.json | packages/*/package.json | packages/*/CHANGELOG.md | .changeset/*.md) ;;
+              *) echo "::error::Unexpected change in a release: $path"; exit 1 ;;
+            esac
+            if [ -e "$path" ]; then
+              base64 -w0 "$path" | jq -Rsc --arg path "$path" '{path: $path, contents: .}' >> "$additions"
+            else
+              jq -nc --arg path "$path" '{path: $path}' >> "$deletions"
+            fi
+          done < <(git status --porcelain -z --untracked-files=all)
+
+          head=$(git rev-parse HEAD)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$head" --silent
+          # Through the API, because GitHub then signs the commit.
+          jq -n --slurpfile additions "$additions" --slurpfile deletions "$deletions" \
+            --arg repo "$GITHUB_REPOSITORY" --arg branch "$branch" --arg oid "$head" \
+            --arg headline "chore(release): v$VERSION" \
+            '{query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+              variables: {input: {branch: {repositoryNameWithOwner: $repo, branchName: $branch},
+                message: {headline: $headline}, expectedHeadOid: $oid,
+                fileChanges: {additions: $additions, deletions: $deletions}}}}' |
+            gh api graphql --input - --silent
+
+          {
+            echo "Merging this pull request publishes \`v$VERSION\` to npmjs.com and GitHub Packages,"
+            echo "then creates the tag and the GitHub Release."
+            echo
+            cat "$RUNNER_TEMP/notes.md"
+          } > "$RUNNER_TEMP/body.md"
+          url=$(gh pr create --base "$TARGET" --head "$branch" --title "chore(release): v$VERSION" \
+            --body-file "$RUNNER_TEMP/body.md")
+          echo "::notice::Opened $url. Close and reopen it to start CI."
+          echo "$url" >> "$GITHUB_STEP_SUMMARY"

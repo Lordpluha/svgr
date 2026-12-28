@@ -12,3 +12,6 @@ Built on [SVGR](https://react-svgr.com).
 ## Development
 
 Node 24 and pnpm. `pnpm install`, then `pnpm test`.
+
+Branch from `develop` and open a pull request into it. Run `pnpm changeset` with each change to a package.
+Releases: [docs/releasing.md](docs/releasing.md).
