@@ -99,11 +99,14 @@ describe('createSvgrConfig', () => {
   })
 
   describe('svgo common plugins', () => {
-    it('keeps viewBox via removeViewBox: false in both modes', () => {
+    it('keeps viewBox and removes the title in both modes', () => {
+      const code =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><title>Icon</title><path d="M1 1h9v9z"/></svg>'
       for (const isMonochrome of [true, false]) {
         const config = createSvgrConfig(isMonochrome)
-        const presetDefault = config.svgoConfig.plugins.find((p) => p.name === 'preset-default')
-        expect(presetDefault.params.overrides.removeViewBox).toBe(false)
+        const result = config.plugins[0](code, config, { filePath: 'icon.svg' })
+        expect(result).toContain('viewBox="0 0 24 24"')
+        expect(result).not.toContain('title')
       }
     })
 

@@ -1,5 +1,9 @@
 import jsx from '@svgr/plugin-jsx'
-import svgo from '@svgr/plugin-svgo'
+import { optimize } from 'svgo'
+
+/** SVGR plugin. `@svgr/plugin-svgo` stays on SVGO 3, so SVGO is called directly. */
+const svgo = (code, config, state) =>
+  optimize(code, { ...config.svgoConfig, path: state.filePath }).data
 
 /**
  * Creates the SVGR configuration for the kind of SVG
@@ -40,11 +44,12 @@ export const ${variables.componentName} = (${variables.props}) => (
       name: 'preset-default',
       params: {
         overrides: {
-          removeViewBox: false,
           cleanupIds: true,
         },
       },
     },
+    // SVGO 4 no longer has it in the default preset
+    { name: 'removeTitle' },
     {
       name: 'prefixIds',
       params: {
