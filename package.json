@@ -1,0 +1,14 @@
+{
+  "name": "svgr-workspace",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "test": "pnpm -r run test"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "author": "Vladyslav Tesliuk"
+}

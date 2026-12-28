@@ -1,0 +1,70 @@
+{
+  "name": "@lordpluha/svgr",
+  "version": "0.1.0",
+  "description": "SVG to React component converter with color variable extraction",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "bin": {
+    "react-svgr": "./bin/react-svgr.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.mts",
+      "default": "./src/index.mjs"
+    },
+    "./build": {
+      "types": "./src/modes/build.d.mts",
+      "default": "./src/modes/build.mjs"
+    },
+    "./dev": {
+      "types": "./src/modes/dev.d.mts",
+      "default": "./src/modes/dev.mjs"
+    },
+    "./cli": {
+      "types": "./src/cli.d.mts",
+      "default": "./src/cli.mjs"
+    }
+  },
+  "files": [
+    "bin",
+    "src",
+    "!src/**/*.test.mjs",
+    "USAGE.md"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.3"
+  },
+  "keywords": [
+    "svgr",
+    "svg",
+    "react",
+    "components",
+    "converter"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@svgr/core": "^8.0.0",
+    "@svgr/plugin-jsx": "^8.0.0",
+    "@svgr/plugin-svgo": "^8.0.0",
+    "color-convert": "^3.1.3",
+    "color-name": "^2.1.1",
+    "glob": "^15.0.8"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lordpluha/svgr.git",
+    "directory": "packages/svgr"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "Vladyslav Tesliuk",
+  "types": "./src/index.d.mts",
+  "engines": {
+    "node": ">=22"
+  }
+}
