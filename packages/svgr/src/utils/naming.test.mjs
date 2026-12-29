@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toPascalCase } from './naming.mjs'
+import { assertUniqueNames, toPascalCase } from './naming.mjs'
 
 describe('toPascalCase', () => {
   it('capitalizes a simple lowercase name', () => {
@@ -34,8 +34,13 @@ describe('toPascalCase', () => {
     expect(toPascalCase('icon-16.svg')).toBe('Icon16')
   })
 
-  it('handles names starting with digits', () => {
-    expect(toPascalCase('16-icon.svg')).toBe('16Icon')
+  it.each([
+    ['16-icon.svg', 'Svg16Icon'],
+    ['-16.svg', 'Svg16'],
+    ['icon-.svg', 'Icon'],
+    ['иконка.svg', 'Svg'],
+  ])('turns %s into the valid identifier %s', (filename, name) => {
+    expect(toPascalCase(filename)).toBe(name)
   })
 
   it('removes the .svg extension', () => {
@@ -53,5 +58,19 @@ describe('toPascalCase', () => {
 
   it('removes only the trailing .svg extension, not an inner ".svg"', () => {
     expect(toPascalCase('my.svg-icon.svg')).toBe('MySvgIcon')
+  })
+})
+
+describe('assertUniqueNames', () => {
+  it('accepts different names', () => {
+    expect(() => assertUniqueNames(['/a/home.svg', '/b/house.svg'])).not.toThrow()
+  })
+
+  it.each([
+    ['the same file name in two directories', ['/b/home.svg', '/a/home.svg'], '/a/home.svg and /b/home.svg'],
+    ['names that differ in separators', ['/my-icon.svg', '/my_icon.svg'], 'component MyIcon'],
+    ['names that differ in case', ['/myicon.svg', '/my-icon.svg'], '/my-icon.svg and /myicon.svg'],
+  ])('rejects %s', (_name, files, message) => {
+    expect(() => assertUniqueNames(files)).toThrow(message)
   })
 })

@@ -1,41 +1,45 @@
 import convert from 'color-convert'
 import colorName from 'color-name'
 
+/** Parses an alpha channel: `0.5` or `50%`. */
+const parseAlpha = (alpha = '1') =>
+  alpha.endsWith('%') ? Number.parseFloat(alpha) / 100 : Number(alpha)
+
 /**
- * Parses a colour string into an RGB array [r, g, b]
+ * Parses a colour string into an RGB array [r, g, b] and its alpha
  */
 function parseColor(colorString) {
   const c = colorString.toLowerCase().trim()
 
-  // HEX
-  if (c.startsWith('#')) {
-    const hex = c.replace('#', '')
+  if (/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(c)) {
+    const hex = c.slice(1)
     // Short form (#000 -> #000000)
-    const fullHex =
-      hex.length === 3
-        ? hex
-            .split('')
-            .map((h) => h + h)
-            .join('')
-        : hex
-    return convert.hex.rgb(fullHex)
+    const fullHex = hex.length < 6 ? hex.replace(/./g, '$&$&') : hex
+    return {
+      rgb: convert.hex.rgb(fullHex.slice(0, 6)),
+      alpha: fullHex.length === 8 ? Number.parseInt(fullHex.slice(6), 16) / 255 : 1,
+    }
   }
 
   // RGB/RGBA
-  const rgbMatch = c.match(/rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/)
+  const rgbMatch = c.match(
+    /^rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+%?)\s*)?\)$/,
+  )
   if (rgbMatch) {
-    return [Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3])]
+    return { rgb: rgbMatch.slice(1, 4).map(Number), alpha: parseAlpha(rgbMatch[4]) }
   }
 
   // HSL/HSLA
-  const hslMatch = c.match(/hsla?\s*\(\s*(\d+)\s*,\s*(\d+)%\s*,\s*(\d+)%/)
+  const hslMatch = c.match(
+    /^hsla?\s*\(\s*(\d+)\s*,\s*(\d+)%\s*,\s*(\d+)%\s*(?:,\s*([\d.]+%?)\s*)?\)$/,
+  )
   if (hslMatch) {
-    return convert.hsl.rgb([Number(hslMatch[1]), Number(hslMatch[2]), Number(hslMatch[3])])
+    return { rgb: convert.hsl.rgb(hslMatch.slice(1, 4).map(Number)), alpha: parseAlpha(hslMatch[4]) }
   }
 
   // Named colours (color-name knows more than 140)
-  if (colorName[c]) {
-    return colorName[c]
+  if (Object.hasOwn(colorName, c)) {
+    return { rgb: colorName[c], alpha: 1 }
   }
 
   // Not recognised
@@ -50,50 +54,60 @@ function rgbToHex(rgb) {
 }
 
 /**
- * Converts any colour to HEX
+ * One spelling for every way to write a colour: HEX, or rgba() if it is translucent.
+ * An unrecognised value is returned as is.
  */
-function colorToHex(color) {
-  const rgb = parseColor(color)
-  return rgb ? rgbToHex(rgb) : color
+export function normalizeColor(color) {
+  const parsed = parseColor(color)
+  if (!parsed) return color.toLowerCase().trim()
+  const { rgb, alpha } = parsed
+  // Three digits tell all 256 values of #rrggbbaa apart
+  return alpha < 1 ? `rgba(${rgb.join(', ')}, ${Number(alpha.toFixed(3))})` : rgbToHex(rgb)
 }
 
-const IGNORED = new Set(['none', 'transparent'])
-/** A fill/stroke paint that is a colour (not `none`, `transparent` or a `url(#…)` reference). */
+/** Values that take the colour from elsewhere or paint nothing. */
+const IGNORED = new Set(['none', 'transparent', 'currentcolor'])
+/** A fill/stroke paint that is a colour, not a keyword or a `url(#…)` reference. */
 const isPaintColor = (color) => !IGNORED.has(color) && !color.startsWith('url(')
 const isStopColor = (color) => !IGNORED.has(color)
+
+/** The values of an attribute, in double or single quotes. */
+function* attributeValues(svgContent, name) {
+  for (const match of svgContent.matchAll(new RegExp(`${name}\\s*=\\s*(?:"([^"]+)"|'([^']+)')`, 'g')))
+    yield match[1] ?? match[2]
+}
 
 /**
  * Every colour value the SVG paints with, lower-cased, in scan order: fill/stroke attributes,
  * fill/stroke in inline styles, then gradient stop-color attributes and stop inline styles.
  */
 function* paintedColors(svgContent) {
-  for (const match of svgContent.matchAll(/fill="([^"]+)"/g))
-    yield [match[1].toLowerCase(), isPaintColor]
-  for (const match of svgContent.matchAll(/stroke="([^"]+)"/g))
-    yield [match[1].toLowerCase(), isPaintColor]
-  for (const match of svgContent.matchAll(/style="([^"]+)"/g)) {
-    const fill = match[1].match(/fill\s*:\s*([^;]+)/i)
+  for (const value of attributeValues(svgContent, 'fill')) yield [value.toLowerCase(), isPaintColor]
+  for (const value of attributeValues(svgContent, 'stroke'))
+    yield [value.toLowerCase(), isPaintColor]
+  for (const style of attributeValues(svgContent, 'style')) {
+    const fill = style.match(/fill\s*:\s*([^;]+)/i)
     if (fill) yield [fill[1].trim().toLowerCase(), isPaintColor]
-    const stroke = match[1].match(/stroke\s*:\s*([^;]+)/i)
+    const stroke = style.match(/stroke\s*:\s*([^;]+)/i)
     if (stroke) yield [stroke[1].trim().toLowerCase(), isPaintColor]
   }
-  for (const match of svgContent.matchAll(/stop-color="([^"]+)"/g))
-    yield [match[1].toLowerCase(), isStopColor]
-  for (const match of svgContent.matchAll(/<stop[^>]*style="([^"]+)"/g)) {
-    const stop = match[1].match(/stop-color\s*:\s*([^;]+)/i)
+  for (const value of attributeValues(svgContent, 'stop-color'))
+    yield [value.toLowerCase(), isStopColor]
+  for (const style of attributeValues(svgContent, '<stop[^>]*style')) {
+    const stop = style.match(/stop-color\s*:\s*([^;]+)/i)
     if (stop) yield [stop[1].trim().toLowerCase(), isStopColor]
   }
 }
 
 /**
  * Collects the colours of an SVG in one pass
- * @returns {Map<string, string>} - HEX -> first original value, in order of appearance
+ * @returns {Map<string, string>} - normalized colour -> first original value, in order of appearance
  */
 export function collectColors(svgContent) {
   const colorMap = new Map()
   for (const [color, accepts] of paintedColors(svgContent)) {
     if (!accepts(color)) continue
-    const hexColor = colorToHex(color)
+    const hexColor = normalizeColor(color)
     if (!colorMap.has(hexColor)) colorMap.set(hexColor, color)
   }
   return colorMap
@@ -117,12 +131,13 @@ export function extractColorsWithOriginals(svgContent) {
 /**
  * Whether a set of HEX colours is monochrome: empty, or only black or only white
  * @param {Set<string>} colors
+ * @param {string} svgContent - next to currentColor, black and white are colours of their own
  */
-export function colorsAreMonochrome(colors) {
+export function colorsAreMonochrome(colors, svgContent = '') {
   if (colors.size === 0) return true
   if (colors.size === 1) {
     const [color] = colors
-    return color === '#000000' || color === '#ffffff'
+    return (color === '#000000' || color === '#ffffff') && !/currentcolor/i.test(svgContent)
   }
   return false
 }
@@ -131,7 +146,7 @@ export function colorsAreMonochrome(colors) {
  * Whether an SVG is monochrome
  */
 export function isMonochrome(svgContent) {
-  return colorsAreMonochrome(extractColors(svgContent))
+  return colorsAreMonochrome(extractColors(svgContent), svgContent)
 }
 
 /**

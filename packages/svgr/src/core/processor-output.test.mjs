@@ -125,6 +125,21 @@ describe('processSvgFiles formatting', () => {
   })
 })
 
+describe('processSvgFiles name collisions', () => {
+  it('stops before it touches the output', async () => {
+    fs.mkdirSync(outputDir)
+    fs.writeFileSync(path.join(outputDir, 'Kept.tsx'), '')
+    for (const dir of ['a', 'b']) {
+      fs.mkdirSync(path.join(inputDir, dir))
+      fs.writeFileSync(path.join(inputDir, dir, 'home.svg'), MONOCHROME_SVG)
+    }
+
+    await expect(processSvgFiles(inputDir, outputDir)).rejects.toThrow('generate the component Home')
+
+    expect(fs.readdirSync(outputDir)).toEqual(['Kept.tsx'])
+  })
+})
+
 describe('processSvgFiles clean', () => {
   it.each([
     ['the input directory itself', () => inputDir],

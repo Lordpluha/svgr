@@ -79,7 +79,7 @@ describe('runCli path resolution', () => {
 
     await expect(runWith('dev', '-i', '@x/y', '-o', 'out')).rejects.toMatchObject({ code: 1 })
 
-    expect(errorSpy).toHaveBeenCalledWith('❌ Failed to resolve paths:', 'package not found')
+    expect(errorSpy).toHaveBeenCalledWith('❌', 'package not found')
     expect(dev).not.toHaveBeenCalled()
   })
 })
