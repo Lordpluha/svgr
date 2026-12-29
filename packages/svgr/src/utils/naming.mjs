@@ -8,9 +8,9 @@ import path from 'node:path'
 export function toPascalCase(filename) {
   const name = filename
     .replace(/\.svg$/, '')
-    .replace(/[^a-zA-Z0-9]+$/, '')
-    .replace(/[^a-zA-Z0-9]+(.)/g, (_, chr) => chr.toUpperCase())
-    .replace(/^(.)/, (chr) => chr.toUpperCase())
+    .split(/[^a-zA-Z0-9]+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join('')
 
   // An identifier cannot start with a digit or be empty
   return /^[A-Z]/.test(name) ? name : `Svg${name}`
