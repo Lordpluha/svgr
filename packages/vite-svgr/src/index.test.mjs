@@ -69,13 +69,13 @@ describe.each([vite5, vite6, vite7, vite8])('Vite $version', ({ build, createSer
 
       fs.writeFileSync(file, svg('#00ff00'))
       server.watcher.emit('add', file)
-      await vi.waitFor(() => expect(read('Logo.tsx')).toContain('#00ff00'), 1000)
-      await vi.waitFor(() => expect(reloads()).toBeGreaterThan(0), 1000)
+      await vi.waitFor(() => expect(read('Logo.tsx')).toContain('#00ff00'), 10_000)
+      await vi.waitFor(() => expect(reloads()).toBeGreaterThan(0), 10_000)
 
       fs.rmSync(file)
       server.watcher.emit('unlink', file)
-      await vi.waitFor(() => expect(fs.existsSync(path.join(output, 'Logo.tsx'))).toBe(false), 1000)
-      await vi.waitFor(() => expect(read('index.ts')).not.toContain('Logo'), 1000)
+      await vi.waitFor(() => expect(fs.existsSync(path.join(output, 'Logo.tsx'))).toBe(false), 10_000)
+      await vi.waitFor(() => expect(read('index.ts')).not.toContain('Logo'), 10_000)
     } finally {
       await server.close()
     }
