@@ -36,7 +36,7 @@ describe('colour value parsing', () => {
   })
 
   it('keeps an unrecognised colour value as is', () => {
-    expect([...extractColors(svgPath('fill="currentcolor"'))]).toEqual(['currentcolor'])
+    expect([...extractColors(svgPath('fill="context-fill"'))]).toEqual(['context-fill'])
   })
 })
 

@@ -3,7 +3,7 @@ import path from 'node:path'
 import { glob } from 'glob'
 import { convertSvgToComponent, generateIndexFile } from '../core/converter.mjs'
 import { CACHE_FILE, processSvgFiles } from '../core/processor.mjs'
-import { toPascalCase } from '../utils/naming.mjs'
+import { assertUniqueNames, toPascalCase } from '../utils/naming.mjs'
 
 /**
  * Dev mode: watches the SVG files for changes
@@ -42,6 +42,12 @@ export async function dev(inputDir, outputDir, options = {}) {
           .then(() => true)
           .catch(() => false)
 
+        const svgFiles = await glob('**/*.svg', {
+          cwd: inputDir,
+          absolute: true,
+        })
+        assertUniqueNames(svgFiles)
+
         if (exists) {
           // The file was added or changed
           if (eventType === 'rename') {
@@ -53,10 +59,6 @@ export async function dev(inputDir, outputDir, options = {}) {
           await convertSvgToComponent(filePath, outputDir, colorVarNames)
 
           // Update the index file
-          const svgFiles = await glob('**/*.svg', {
-            cwd: inputDir,
-            absolute: true,
-          })
           const components = svgFiles.map((svgPath) => {
             const basename = path.basename(svgPath)
             const componentName = toPascalCase(basename)
@@ -74,10 +76,6 @@ export async function dev(inputDir, outputDir, options = {}) {
           await fs.promises.unlink(outputPath).catch(() => {})
 
           // Update the index file
-          const svgFiles = await glob('**/*.svg', {
-            cwd: inputDir,
-            absolute: true,
-          })
           const components = svgFiles.map((svgPath) => {
             const basename = path.basename(svgPath)
             const componentName = toPascalCase(basename)
