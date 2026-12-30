@@ -100,7 +100,7 @@ export async function runCli() {
       await build(inputDir, outputDir, options)
     }
   } catch (error) {
-    console.error('❌ Failed to resolve paths:', error.message)
+    console.error('❌', error.message)
     process.exit(1)
   }
 }

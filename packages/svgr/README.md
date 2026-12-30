@@ -66,7 +66,7 @@ react-svgr dev -i ../tokens/icons -o src/icons/svgr --variables "color1,color2"
 
 #### With a formatter
 
-The generated code is not formatted. `--format` runs a command on the output directory, which is appended as its last argument. The command is split by spaces and does not go through a shell:
+The generated code is not formatted. `--format` runs a command on the output directory, which is appended as its last argument. The command is split by spaces and does not go through a shell. On Windows use `node` and the script of the formatter, because `pnpm` and `npx` are not executables there:
 
 ```bash
 react-svgr build -i ./assets/icons -o src/icons/svgr --format "pnpm exec biome check --write"
@@ -141,6 +141,12 @@ export const MyIcon = (props: SVGProps<SVGSVGElement>) => (
 );
 ```
 
+## Component names
+
+The name comes from the file name: `my-icon.svg` becomes `MyIcon`. A name that does not start with a Latin letter gets the prefix `Svg`: `24-hours.svg` becomes `Svg24Hours`.
+
+Directories are not part of the name. If two files give the same name, also if only the case differs, the conversion stops and names both.
+
 ## Color Detection
 
 The converter extracts colors from the following sources:
@@ -162,6 +168,10 @@ The converter extracts colors from the following sources:
      <stop style="stop-color: #00FF00" />
    </linearGradient>
    ```
+
+`currentColor` stays as it is and gets no variable. Colors in `<style>` elements are kept but get no variables either.
+
+A translucent color keeps its alpha: the default of its variable is written as `rgba()`.
 
 ## Variable Name Assignment Order
 

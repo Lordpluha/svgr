@@ -59,7 +59,7 @@ export const ${variables.componentName} = (${variables.props}) => (
           }
 
           return info.path
-            .split('/')
+            .split(/[\\/]/)
             .pop()
             .replace('.svg', '')
             .replace(/[^a-zA-Z0-9-_]/g, '')

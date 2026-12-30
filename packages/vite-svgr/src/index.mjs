@@ -34,6 +34,12 @@ export function svgrPlugin(options) {
     })
   }
 
+  // A relative path, because Rollup writes forward slashes on Windows too
+  const isSource = (file) => {
+    const relative = path.relative(resolvedInput, file)
+    return file.endsWith('.svg') && !relative.startsWith('..') && !path.isAbsolute(relative)
+  }
+
   let built = false
 
   return {
@@ -42,7 +48,7 @@ export function svgrPlugin(options) {
     watchChange(id) {
       // Reset so the next buildStart re-generates when SVGs actually changed.
       // Non-SVG changes leave the flag alone — no pointless re-runs.
-      if (resolvedInput && id.startsWith(resolvedInput) && id.endsWith('.svg')) {
+      if (resolvedInput && isSource(id)) {
         built = false
       }
     },
@@ -75,16 +81,14 @@ export function svgrPlugin(options) {
         }
       }
 
-      const isSvg = (file) => file.startsWith(resolvedInput) && file.endsWith('.svg')
-
       server.watcher.on('change', (file) => {
-        if (isSvg(file)) void rebuild()
+        if (isSource(file)) void rebuild()
       })
       server.watcher.on('add', (file) => {
-        if (isSvg(file)) void rebuild()
+        if (isSource(file)) void rebuild()
       })
       server.watcher.on('unlink', (file) => {
-        if (isSvg(file)) void rebuild()
+        if (isSource(file)) void rebuild()
       })
     },
   }

@@ -186,6 +186,19 @@ describe('dev change handling', () => {
     expect(errorSpy).not.toHaveBeenCalled()
   })
 
+  it('reports a second SVG with the same component name and keeps the first', async () => {
+    await dev(IN, OUT)
+    glob.mockResolvedValue(['/icons/a/arrow.svg', '/icons/arrow.svg'])
+
+    await onChange('rename', 'arrow.svg')
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringContaining('generate the component Arrow'),
+    )
+    expect(convertSvgToComponent).not.toHaveBeenCalled()
+  })
+
   it('drops the cache of the initial build once a file changes', async () => {
     await dev(IN, OUT)
     expect(fs.promises.rm).not.toHaveBeenCalled()

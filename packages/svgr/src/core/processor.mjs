@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { glob } from 'glob'
+import { assertUniqueNames } from '../utils/naming.mjs'
 import { convertSvgToComponent, generateIndexFile } from './converter.mjs'
 
 export const CACHE_FILE = '.svgr-cache.json'
@@ -90,6 +91,8 @@ export async function processSvgFiles(inputDir, outputDir, options = {}) {
     console.log(`⚠️  No SVG files found in ${inputDir}`)
     return
   }
+
+  assertUniqueNames(svgFiles)
 
   const sourceHash = await hashSource(inputDir, svgFiles, colorVarNames, format)
   const cachedHash = await readCachedHash(outputDir)

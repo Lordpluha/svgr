@@ -1,5 +1,8 @@
 packages:
   - packages/*
+# Its prebuilt binaries are enough.
+allowBuilds:
+  esbuild: false
 # SVGO 4.1 asks for versions with known vulnerabilities: https://github.com/svg/svgo/pull/2357
 overrides:
   css-select: ^7.0.0

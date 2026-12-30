@@ -1,6 +1,6 @@
 # @lordpluha/vite-svgr
 
-A Vite plugin that runs [`@lordpluha/svgr`](https://github.com/Lordpluha/svgr/tree/master/packages/svgr) inside the Vite pipeline. SVG sources are compiled to React components when a build starts and again whenever an SVG changes. The tests run on Vite 8; the peer range allows Vite 5 and later, which is not verified.
+A Vite plugin that runs [`@lordpluha/svgr`](https://github.com/Lordpluha/svgr/tree/master/packages/svgr) inside the Vite pipeline. SVG sources are compiled to React components when a build starts and again whenever an SVG changes. The tests run on Vite 5, 6, 7 and 8.
 
 ```sh
 npm install -D @lordpluha/vite-svgr
@@ -30,7 +30,7 @@ export default defineConfig({
 | `input` | `string` | SVG source directory: `@scope/pkg/subpath`, relative to `cwd`, or absolute |
 | `output` | `string` | Directory for the generated components. It is cleaned before each run and may also be an `@scope/pkg/subpath` |
 | `variables` | `string[]` | Colour variable names for multicolour icons. Default `[]` |
-| `format` | `string[]` | Command that formats the generated files; the output directory is appended. For example `['pnpm', 'exec', 'biome', 'check', '--write']`. Default: no formatting |
+| `format` | `string[]` | Command that formats the generated files; the output directory is appended. For example `['pnpm', 'exec', 'biome', 'check', '--write']`. Default: no formatting. On Windows use `node` and the script of the formatter, because `pnpm` and `npx` are not executables there |
 
 ## Behaviour
 

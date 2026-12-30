@@ -7,6 +7,7 @@ import {
   collectColors,
   colorsAreMonochrome,
   createColorVariableMapping,
+  normalizeColor,
 } from '../utils/color-detection.mjs'
 import { toPascalCase } from '../utils/naming.mjs'
 
@@ -26,9 +27,8 @@ export async function convertSvgToComponent(svgPath, outputDir, colorVarNames = 
   const componentName = toPascalCase(filename)
 
   // One pass over the colours gives both the kind of icon and the mapping to variables
-  const originalColors = collectColors(svgContent)
-  const colors = new Set(originalColors.keys())
-  const monochromeIcon = colorsAreMonochrome(colors)
+  const colors = new Set(collectColors(svgContent).keys())
+  const monochromeIcon = colorsAreMonochrome(colors, svgContent)
 
   // Create the mapping if variable names are given
   const colorMapping =
@@ -90,46 +90,18 @@ export async function convertSvgToComponent(svgPath, outputDir, colorVarNames = 
         },
       )
 
-      // Replace the colours with variables in the JSX
-      for (const [hexColor, varName] of colorMapping.entries()) {
-        // The original value of the colour, if any
-        const originalColor = originalColors?.get(hexColor) || hexColor
-
-        // Escape the regex characters of the HEX value
-        const escapedHex = hexColor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        // Escape those of the original value
-        const escapedOriginal = originalColor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-        // Replace fill="HEX" and fill="original" with fill={varName}
-        jsCode = jsCode.replace(new RegExp(`fill="${escapedHex}"`, 'gi'), `fill={${varName}}`)
-        if (originalColor !== hexColor) {
-          jsCode = jsCode.replace(
-            new RegExp(`fill="${escapedOriginal}"`, 'gi'),
-            `fill={${varName}}`,
-          )
-        }
-
-        // Replace stroke="HEX" and stroke="original" with stroke={varName}
-        jsCode = jsCode.replace(new RegExp(`stroke="${escapedHex}"`, 'gi'), `stroke={${varName}}`)
-        if (originalColor !== hexColor) {
-          jsCode = jsCode.replace(
-            new RegExp(`stroke="${escapedOriginal}"`, 'gi'),
-            `stroke={${varName}}`,
-          )
-        }
-
-        // Replace stopColor="HEX" and stopColor="original" with stopColor={varName}
-        jsCode = jsCode.replace(
-          new RegExp(`stopColor="${escapedHex}"`, 'gi'),
-          `stopColor={${varName}}`,
-        )
-        if (originalColor !== hexColor) {
-          jsCode = jsCode.replace(
-            new RegExp(`stopColor="${escapedOriginal}"`, 'gi'),
-            `stopColor={${varName}}`,
-          )
-        }
-      }
+      // Replace the colours with variables, in attributes and in style objects. Normalized,
+      // because SVGO may have written a colour in another way: red instead of #f00.
+      const variableOf = (color) => colorMapping.get(normalizeColor(color))
+      jsCode = jsCode
+        .replace(/\b(fill|stroke|stopColor)="([^"]+)"/g, (match, name, color) => {
+          const variable = variableOf(color)
+          return variable ? `${name}={${variable}}` : match
+        })
+        .replace(/\b(fill|stroke|stopColor): "([^"]+)"/g, (match, name, color) => {
+          const variable = variableOf(color)
+          return variable ? `${name}: ${variable}` : match
+        })
     }
 
     const outputFilename = `${componentName}.tsx`
